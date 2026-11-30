@@ -4,9 +4,10 @@ import { formatPercent, formatRupiahShort, formatValue } from '../../../lib/form
 import Badge from '../../../components/ui/Badge'
 import { AlertIcon, ErrorIcon, ExternalIcon, InfoIcon, SearchIcon } from '../../../components/icons'
 import { AnimatedNumber, InView } from '../viz'
+import CompareSection from './CompareSection'
 
 /**
- * Renderer generik untuk sections[] kontrak v1–v1.2 (rules/api.md bagian B,
+ * Renderer generik untuk sections[] kontrak v1–v1.3 (rules/api.md bagian B,
  * rules/detail-pages.md). Data dari aplikasi anak dianggap tidak tepercaya:
  * selalu dirender sebagai teks oleh React, link hanya berupa path yang dibuka
  * lewat Yapinet. Animasi: setiap kartu adalah <InView>, elemen anim-* di
@@ -831,7 +832,7 @@ function AlertSection({ section }: { section: Extract<Section, { type: 'alert' }
 }
 
 /** Tabel, funnel, statistik, peringatan & peta porsi memakai lebar penuh; lainnya berpasangan 2 kolom. */
-const FULL_WIDTH = new Set(['table', 'funnel', 'stats', 'alert'])
+const FULL_WIDTH = new Set(['table', 'funnel', 'stats', 'alert', 'compare'])
 
 /** Grafik dengan banyak kolom butuh lebar penuh supaya labelnya terbaca. */
 const LONG_CHART = 8
@@ -892,6 +893,8 @@ function renderSection(section: Section, onOpen: OpenPath) {
       return <FunnelSection section={section} />
     case 'alert':
       return <AlertSection section={section} />
+    case 'compare':
+      return <CompareSection section={section} />
     default:
       return null
   }

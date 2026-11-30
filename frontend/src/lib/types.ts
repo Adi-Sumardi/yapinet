@@ -131,7 +131,30 @@ export type Section = SectionBase &
         items: ({ label: string; value?: number } & Record<string, unknown>)[]
       }
     | { type: 'funnel'; title?: string; items: { label: string; value: number }[] }
+    | CompareSection
   )
+
+/** Pasangan nilai `[periode lalu, periode sekarang]`; null = belum ada datanya. */
+export type ComparePair = [number | null, number | null]
+
+export type CompareValue = { label: string; values: ComparePair; hint?: string; highlight?: boolean; neutral?: boolean }
+
+/** v1.3: dua periode berdampingan (mis. posisi 31 Okt tahun lalu vs tahun ini). */
+export type CompareSection = {
+  type: 'compare'
+  title?: string
+  subtitle?: string
+  periods: [{ label: string; caption?: string }, { label: string; caption?: string }]
+  metrics?: CompareValue[]
+  /** Rasio 0–1 (konversi, keterisian) — ditampilkan sebagai persen. */
+  ratios?: CompareValue[]
+  columns?: { key: string; label: string; neutral?: boolean }[]
+  rows?: { label: string; values: Record<string, ComparePair> }[]
+  /** Kolom yang digambar sebagai batang keterisian: value ÷ capacity per baris. */
+  fill?: { value: string; capacity: string; title?: string }
+  shares?: { label: string; parts: CompareValue[] }[]
+  note?: string
+}
 
 export type SummaryCard = {
   unit: { id: string; name: string } | null

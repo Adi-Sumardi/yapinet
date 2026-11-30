@@ -115,6 +115,41 @@ Tampilan: aksen warna per aplikasi (warna menu, dicerahkan di atas navy), titik
 kesegaran data (hijau berdenyut / kuning lama / merah gagal), tombol Cetak/PDF,
 kerangka memuat sebentuk halaman. Animasi: lihat rules/design.md → Animasi.
 
+## Kontrak ringkasan v1.3 — section `compare` (opsional, kompatibel mundur)
+
+Desain: kanvas "PMB Okt 2025 vs Okt 2026" (Nov 2026). Dua periode berdampingan,
+mis. posisi 31 Okt tahun lalu vs tahun ini. Setiap nilai berupa pasangan
+`[lalu, sekarang]`; `null` = data belum ada (tampil "—"). Yapinet menormalkan
+section ini di `SummaryContract::compare()`; tanpa tepat dua `periods` ia dibuang.
+
+```jsonc
+{ "type": "compare", "title": "Perbandingan Okt 2025 vs Okt 2026", "subtitle": "…",
+  "periods": [{ "label": "Okt 2025", "caption": "TA 2026/2027" }, { "label": "Okt 2026", "caption": "TA 2027/2028" }],
+  "metrics": [{ "label": "Membayar uang masuk", "values": [163, 324], "hint": "kursi terkunci", "highlight": true },
+              { "label": "Tempat tersedia", "values": [775, 802], "neutral": true }],
+  "ratios":  [{ "label": "Keterisian kursi", "values": [0.21, 0.404] }],
+  "columns": [{ "key": "daftar", "label": "Membayar pendaftaran" }, { "key": "masuk", "label": "Membayar uang masuk" },
+              { "key": "tempat", "label": "Tempat tersedia", "neutral": true }],
+  "rows":    [{ "label": "SD Islam Al Azhar 13", "values": { "daftar": [186, 169], "masuk": [121, 99], "tempat": [160, 160] } }],
+  "fill":    { "value": "masuk", "capacity": "tempat", "title": "Kursi terkunci vs tempat tersedia" },
+  "shares":  [{ "label": "Membayar pendaftaran", "parts": [{ "label": "Dalam", "values": [204, 190] }, { "label": "Luar", "values": [359, 351] }] }],
+  "note": "sumber data…", "when": { "unit": "all" } }
+```
+
+| Field | Tampilan |
+|---|---|
+| metric `highlight` | panel navy: angka sekarang besar + selisih + `ratios` di kanan |
+| `metrics` | kartu per angka: sekarang vs lalu, lencana ▲/▼ (`neutral` = abu-abu, tanpa nada baik/buruk) |
+| `fill` | batang keterisian per baris (value ÷ capacity), sekarang di atas, lalu di bawah |
+| kolom pertama non-`neutral` selain `fill.value` | kolom berpasangan per baris (bila ≥ 2 baris) |
+| `shares` | komposisi bertumpuk per periode (mis. asal Dalam/Luar) |
+| `columns` + `rows` | tabel rincian 2025/2026/Δ + baris Jumlah + selisih kursi bila ada `fill` |
+
+**PMB** mengirimnya (`IntakeComparison`): Okt 2025 = angka tetap dari rekap cetak
+aplikasi lama (`docs/data-oktober-2025.jpeg`), Okt 2026 = `IntakeRecapService` dengan
+batas 31 Okt 2026 23.59 WIB (formulir lunas / pembayaran uang masuk pertama sampai
+batas itu). Satu varian `unit=all` + satu per unit, diletakkan paling atas sections.
+
 ## Analisis per aplikasi
 
 Kolom **Sekarang** = apa yang sudah dikirim endpoint ringkasan hari ini.
@@ -133,7 +168,7 @@ Kolom **Sekarang** = apa yang sudah dikirim endpoint ringkasan hari ini.
 - **Privasi:** nama siswa tidak dikirim. Filter: unit, tahun ajaran, bulan.
 
 ### 3. PMB (`pmb`) — penerimaan murid baru
-- **Sekarang:** ❌ belum ada endpoint (404).
+- **Sekarang:** ✅ endpoint v1.2 + section `compare` v1.3 (Okt 2025 vs Okt 2026).
 - **Data tersedia:** `Registration.stage` (form_submitted → admin_verification → payment_form → data_completion → data_validation → test_phase → acceptance_review → accepted/rejected → uang_pangkal_payment → enrolled), `SelectionBatch` (gelombang), `SelectionTrack` (jalur), `SchoolUnit`, `StudentBill`.
 - **Tampilkan:** pendaftar (vs TA lalu), diterima, resmi terdaftar, keterisian kuota; **funnel tahapan**; per unit vs kuota; pendaftar per minggu; pendapatan formulir & uang pangkal.
 - **Status:** Perhatian = verifikasi menumpuk > 3 hari, kuota unit < 50% menjelang tutup gelombang, diterima belum bayar uang pangkal mendekati batas.

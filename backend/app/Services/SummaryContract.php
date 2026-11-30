@@ -18,7 +18,7 @@ class SummaryContract
 
     public const FORMATS = ['number', 'currency', 'percent', 'date', 'datetime', 'text', 'badge'];
 
-    public const SECTION_TYPES = ['stats', 'table', 'list', 'progress', 'alert', 'chart', 'funnel'];
+    public const SECTION_TYPES = ['stats', 'table', 'list', 'progress', 'alert', 'chart', 'funnel', 'compare'];
 
     public const TONES = ['info', 'ok', 'warning', 'critical', 'neutral'];
 
@@ -143,6 +143,10 @@ class SummaryContract
                 unset($section['when']);
             }
 
+            if ($type === 'compare' && ($section = $this->compare($section, $i, $warnings)) === null) {
+                continue;
+            }
+
             foreach (['items', 'rows'] as $listKey) {
                 if (isset($section[$listKey]) && is_array($section[$listKey]) && count($section[$listKey]) > self::MAX_ITEMS) {
                     $warnings[] = "sections[{$i}].{$listKey} maksimal ".self::MAX_ITEMS.' baris; sisanya dipotong.';
@@ -154,6 +158,83 @@ class SummaryContract
         }
 
         return $clean;
+    }
+
+    /**
+     * Section `compare` — v1.3: dua periode (lalu, sekarang) berdampingan.
+     * Setiap nilai dipasangkan `[lalu, sekarang]`, angka atau null (belum ada).
+     */
+    private function compare(array $section, int $i, array &$warnings): ?array
+    {
+        $periods = is_array($section['periods'] ?? null) ? array_values($section['periods']) : [];
+        if (count($periods) !== 2 || ! collect($periods)->every(fn ($p) => is_array($p) && is_string($p['label'] ?? null))) {
+            $warnings[] = "sections[{$i}] (compare) butuh \"periods\" berisi tepat dua {label}; diabaikan.";
+
+            return null;
+        }
+
+        $pair = function (mixed $values): ?array {
+            if (! is_array($values) || count($values) !== 2 || ! array_is_list($values)) {
+                return null;
+            }
+
+            return array_map(fn ($v) => is_numeric($v) ? $v + 0 : null, $values);
+        };
+        $text = fn (mixed $v, int $max) => is_string($v) ? Str::limit($v, $max) : null;
+        $labelled = function (mixed $list, callable $map, int $max = 12): array {
+            return is_array($list) && array_is_list($list)
+                ? array_values(array_filter(array_map($map, array_slice($list, 0, $max))))
+                : [];
+        };
+        $valueItem = fn ($m) => is_array($m) && is_string($m['label'] ?? null) && ($v = $pair($m['values'] ?? null))
+            ? array_filter([
+                'label' => Str::limit($m['label'], 40),
+                'values' => $v,
+                'hint' => $text($m['hint'] ?? null, 80),
+                'highlight' => ($m['highlight'] ?? false) === true ?: null,
+                'neutral' => ($m['neutral'] ?? false) === true ?: null,
+            ], fn ($x) => $x !== null)
+            : null;
+
+        $columns = $labelled($section['columns'] ?? [], fn ($c) => is_array($c) && is_string($c['key'] ?? null) && is_string($c['label'] ?? null)
+            ? array_filter(['key' => Str::limit($c['key'], 30, ''), 'label' => Str::limit($c['label'], 40), 'neutral' => ($c['neutral'] ?? false) === true ?: null])
+            : null, 6);
+        $keys = array_column($columns, 'key');
+
+        $rows = $labelled($section['rows'] ?? [], function ($r) use ($pair, $keys) {
+            if (! is_array($r) || ! is_string($r['label'] ?? null) || ! is_array($r['values'] ?? null)) {
+                return null;
+            }
+            $values = [];
+            foreach ($keys as $key) {
+                $values[$key] = $pair($r['values'][$key] ?? null) ?? [null, null];
+            }
+
+            return ['label' => Str::limit($r['label'], 60), 'values' => $values];
+        }, self::MAX_ITEMS);
+
+        $fill = is_array($section['fill'] ?? null) && in_array($section['fill']['value'] ?? null, $keys, true) && in_array($section['fill']['capacity'] ?? null, $keys, true)
+            ? array_filter(['value' => $section['fill']['value'], 'capacity' => $section['fill']['capacity'], 'title' => $text($section['fill']['title'] ?? null, 80)])
+            : null;
+
+        $shares = $labelled($section['shares'] ?? [], fn ($sh) => is_array($sh) && is_string($sh['label'] ?? null)
+            ? (($parts = $labelled($sh['parts'] ?? [], $valueItem, 6)) ? ['label' => Str::limit($sh['label'], 60), 'parts' => $parts] : null)
+            : null, 4);
+
+        return array_filter([
+            'type' => 'compare',
+            'title' => $text($section['title'] ?? null, 80),
+            'subtitle' => $text($section['subtitle'] ?? null, 160),
+            'periods' => array_map(fn ($p) => array_filter(['label' => Str::limit($p['label'], 30), 'caption' => $text($p['caption'] ?? null, 60)]), $periods),
+            'metrics' => $labelled($section['metrics'] ?? [], $valueItem, 6),
+            'ratios' => $labelled($section['ratios'] ?? [], $valueItem, 4),
+            'columns' => $columns,
+            'rows' => $rows,
+            'fill' => $fill,
+            'shares' => $shares,
+            'note' => $text($section['note'] ?? null, 400),
+            'when' => $section['when'] ?? null,
+        ], fn ($v) => $v !== null && $v !== []);
     }
 
     /** Filter yang disediakan aplikasi (unit, tahun ajaran, …) — v1.1. */
