@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { SummaryCard } from '../../../lib/types'
-import { formatDate, formatNumber, formatPercent, formatRupiahShort } from '../../../lib/format'
+import { EMPTY, formatDate, formatNumber, formatPercent, formatRupiahShort } from '../../../lib/format'
 import { AnimatedNumber, InView } from '../viz'
 import { monthEnds, sianggarMeeting, type MeetingData, type UnitRow } from './sianggarData'
 
@@ -16,8 +16,8 @@ const rp = formatRupiahShort
 const pct = (n: number) => formatPercent(n)
 const ORANGE = '#e07a2e'
 const DARK_ORANGE = 'text-[#9a3412]'
-/** Skala batang serapan: 0–60% supaya perbedaan antar-unit terlihat. */
-const SCALE = 0.6
+/** Skala batang pemakaian 0–100%, sama dengan Sianggar. */
+const SCALE = 1
 
 function Card({
   title,
@@ -94,9 +94,7 @@ export default function SianggarMeeting({ card, onOpen }: { card: SummaryCard; o
       </div>
       {data.lpjUnits.length > 0 && <LpjChart data={data} />}
       {data.queue.length > 0 && <Queue data={data} onOpen={onOpen} />}
-      <p className="text-xs text-ink-soft">
-        Sumber: Sianggar (APBS, realisasi, pengajuan, LPJ) lewat ringkasan Yapinet.
-      </p>
+      <p className="text-xs text-ink-soft">Sumber: Sianggar (Anggaran Unit, pengajuan, LPJ) lewat ringkasan Yapinet.</p>
     </div>
   )
 }
@@ -113,7 +111,7 @@ function Hero({ data, pace }: { data: MeetingData; pace: number }) {
     >
       <div className="flex flex-[1_1_16rem] flex-col gap-1.5">
         <span className="text-xs font-semibold uppercase tracking-[0.07em] text-[#a9c8e2]">
-          Total APBS · {data.units.length} unit
+          Total anggaran · {data.units.length} unit
         </span>
         <AnimatedNumber
           value={data.totalApbs}
@@ -126,7 +124,7 @@ function Hero({ data, pace }: { data: MeetingData; pace: number }) {
       </div>
       <div className="flex min-w-0 flex-[2_1_28rem] flex-col gap-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <span className="text-[15px] font-semibold">Serapan vs waktu berjalan</span>
+          <span className="text-[15px] font-semibold">Pemakaian vs waktu berjalan</span>
           <span
             className={`rounded-full px-3 py-1 text-[13px] font-semibold ${gap > 0.05 ? 'bg-[#6b3410] text-[#ffdcc2]' : 'bg-[#1e5a3e] text-[#cff5e2]'}`}
           >
@@ -146,7 +144,7 @@ function Hero({ data, pace }: { data: MeetingData; pace: number }) {
         </div>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm text-[#cfe0ee]">
           <span>
-            <strong className="text-xl text-white tabular-nums">{pct(ratio)}</strong> terserap · {rp(data.realisasi)}
+            <strong className="text-xl text-white tabular-nums">{pct(ratio)}</strong> dipakai · {rp(data.realisasi)}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden="true" className="size-2.5 rounded-sm bg-[#ffc48a]" />
@@ -168,7 +166,7 @@ function Kpis({ data }: { data: MeetingData }) {
   const ratio = data.totalApbs > 0 ? data.realisasi / data.totalApbs : 0
   const monthsLeft = (data.yearDays - data.day) / 30.4
   const items: { label: string; value: string; hint: string; warn?: boolean }[] = [
-    { label: 'Realisasi', value: rp(data.realisasi), hint: `${pct(ratio)} dari APBS` },
+    { label: 'Dipakai', value: rp(data.realisasi), hint: `${pct(ratio)} dari total anggaran` },
     {
       label: 'Sisa anggaran',
       value: rp(data.totalApbs - data.realisasi),
@@ -296,7 +294,7 @@ function Projection({ data }: { data: MeetingData }) {
           </span>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Stat label="Rencana linear" value={rp(sel.plan)} hint={`${pct(sel.plan / tot)} dari APBS`} muted />
+          <Stat label="Rencana linear" value={rp(sel.plan)} hint={`${pct(sel.plan / tot)} dari total anggaran`} muted />
           <Stat
             label="Laju saat ini"
             value={rp(sel.run)}
@@ -305,7 +303,7 @@ function Projection({ data }: { data: MeetingData }) {
           <Stat
             label={`Skenario target ${Math.round(target * 100)}%`}
             value={rp(sel.tgt)}
-            hint={`${pct(sel.tgt / tot)} dari APBS`}
+            hint={`${pct(sel.tgt / tot)} dari total anggaran`}
             orange
           />
           <Stat label="Belanja bulan ini (target)" value={rp(sel.spend)} hint={`laju saat ini: ${rp(sel.runSpend)}`} />
@@ -395,7 +393,7 @@ function Projection({ data }: { data: MeetingData }) {
           { label: `Aktual (${rp(act)})`, className: 'bg-accent-deep' },
           { label: 'Proyeksi laju saat ini', className: 'border-accent', line: true },
           { label: 'Skenario target', className: 'border-[#e07a2e]', line: true },
-          { label: 'Rencana linear (APBS ÷ 12 bulan)', className: 'border-ink-faint', line: true },
+          { label: 'Rencana linear (anggaran ÷ 12 bulan)', className: 'border-ink-faint', line: true },
         ]}
       />
 
@@ -478,8 +476,11 @@ function Points({ data, pace }: { data: MeetingData; pace: number }) {
   const points: { head: string; body: string }[] = []
   points.push(
     ratio < pace - 0.005
-      ? { head: 'Serapan tertinggal.', body: `Baru ${pct(ratio)} terserap saat ${pct(pace)} tahun anggaran berlalu.` }
-      : { head: 'Serapan sejalan.', body: `${pct(ratio)} terserap, ${pct(pace)} tahun anggaran berlalu.` },
+      ? {
+          head: 'Serapan tertinggal.',
+          body: `Baru ${pct(ratio)} anggaran dipakai saat ${pct(pace)} tahun anggaran berlalu.`,
+        }
+      : { head: 'Serapan sejalan.', body: `${pct(ratio)} anggaran dipakai, ${pct(pace)} tahun anggaran berlalu.` },
   )
   const behind = [...data.units].sort((a, b) => b.apbs * pace - b.realisasi - (a.apbs * pace - a.realisasi))[0]
   if (behind && behind.serapan < pace / 2) {
@@ -489,7 +490,7 @@ function Points({ data, pace }: { data: MeetingData; pace: number }) {
       body: `Pos terbesar ke-${rank} (${rp(behind.apbs)}) dan paling jauh dari laju waktu; sisa ${rp(behind.sisa)}.`,
     })
   }
-  const zero = data.units.filter((u) => u.apbs > 0 && u.realisasi === 0)
+  const zero = data.units.filter((u) => u.apbs > 1 && u.realisasi === 0)
   if (zero.length > 0) {
     points.push({
       head: zero.length === 1 ? 'Satu unit belum belanja.' : `${zero.length} unit belum belanja.`,
@@ -557,45 +558,106 @@ function SerapanBar({
   )
 }
 
+/** Catatan per tab, sama dengan halaman Anggaran Unit Sianggar. */
+const TAB_NOTE: Record<string, string> = {
+  'Semua sumber': 'Total = APBS + Sarpras + DIP + Investasi Besar. Non-APBS dan BOS/BOP ada di tabnya sendiri.',
+  APBS: 'Pagu APBS unit sekolah dan unit kerja. Bagian Umum tidak dihitung di sini; anggarannya ada di tab Sarpras, DIP, dan Investasi Besar.',
+  Sarpras: 'Anggaran pemeliharaan gedung dan fasilitas yang dikelola Bagian Umum untuk setiap unit.',
+  DIP: 'Anggaran sarana prasarana dan K3 yang dikelola Bagian Umum untuk setiap unit.',
+  'Investasi Besar': 'Proyek pembangunan dan investasi besar; setiap baris satu proyek.',
+  'Non-APBS': 'Pemakaian dana di luar APBS. Tidak punya pagu tetap, jadi sisa dan pemakaian tidak dihitung.',
+  'BOS/BOP': 'Dana BOS dan BOP yang dicatat sendiri oleh unit sekolah, tidak lewat alur pengajuan.',
+}
+
 function UnitTable({ data, pace }: { data: MeetingData; pace: number }) {
+  const tabs = data.sumber
+  const [tab, setTab] = useState(0)
   const [open, setOpen] = useState<string | null>(null)
-  const maxApbs = data.units[0]?.apbs || 1
-  const cols = 'grid grid-cols-[minmax(11rem,13rem)_9rem_minmax(8rem,1fr)_4.5rem_7.5rem] items-center gap-3.5'
+  const current = tabs[Math.min(tab, tabs.length - 1)]
+  if (!current) return null
+  const total = current.rows.reduce((a, r) => a + r.anggaran, 0)
+  const used = current.rows.reduce((a, r) => a + r.dipakai, 0)
+  const noPagu = current.rows.every((r) => r.pemakaian === null)
+  const cols =
+    'grid grid-cols-[minmax(12rem,1.4fr)_8rem_8rem_8rem_minmax(9rem,1fr)_minmax(6rem,9rem)] items-center gap-3.5'
   return (
     <Card
-      title="Anggaran & serapan per unit"
-      subtitle={`Diurutkan dari APBS terbesar. Garis jingga = waktu berjalan ${pct(pace)}. Klik unit untuk rincian per mata anggaran.`}
+      title="Anggaran unit"
+      subtitle={`Sama dengan halaman Anggaran Unit di Sianggar. Garis jingga = waktu berjalan ${pct(pace)}.`}
       aside={
         <Legend
           items={[
-            { label: 'Serapan ≥ separuh laju waktu', className: 'bg-accent' },
+            { label: 'Pemakaian ≥ separuh laju waktu', className: 'bg-accent' },
             { label: `Di bawah separuh laju (< ${pct(pace / 2)})`, className: 'bg-[#e07a2e]' },
           ]}
         />
       }
     >
+      <div role="tablist" aria-label="Sumber dana" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 print:hidden">
+        {tabs.map((t, i) => (
+          <button
+            key={t.label}
+            type="button"
+            role="tab"
+            aria-selected={t === current}
+            onClick={() => {
+              setTab(i)
+              setOpen(null)
+            }}
+            className={`min-h-9 shrink-0 rounded-xl px-3.5 text-sm font-semibold transition-colors ${
+              t === current ? 'bg-accent-deep text-white' : 'text-ink-soft hover:bg-surface-soft hover:text-ink'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <h4 className="hidden font-display text-base font-bold text-ink print:block">{current.label}</h4>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-soft px-4 py-3">
+        <p className="max-w-3xl text-[13px] text-ink/80">{TAB_NOTE[current.label] ?? ''}</p>
+        <p className="text-[13px] tabular-nums text-ink">
+          {!noPagu && (
+            <>
+              <strong>{rp(total)}</strong> · {current.columns.dipakai.toLowerCase()} <strong>{rp(used)}</strong>
+              {total > 1 && <> ({pct(used / total)})</>}
+            </>
+          )}
+          {noPagu && (
+            <>
+              {current.columns.dipakai} <strong>{rp(used)}</strong>
+            </>
+          )}
+          <span className="text-ink-soft"> · {current.rows.length} baris</span>
+        </p>
+      </div>
+
       <div className="overflow-x-auto">
-        <div className="min-w-[48rem]">
+        <div className="min-w-[54rem]">
           <div className={`${cols} border-b border-line-soft px-1.5 pb-2 text-xs font-semibold text-ink-soft`}>
-            <span>Unit</span>
-            <span>APBS · porsi</span>
-            <span>Serapan (skala 0–60%)</span>
-            <span className="text-right">%</span>
+            <span>{current.columns.first}</span>
+            <span className="text-right">{current.columns.anggaran}</span>
+            <span className="text-right">{current.columns.dipakai}</span>
             <span className="text-right">Sisa</span>
+            <span>Pemakaian</span>
+            <span className="text-right">{current.columns.info}</span>
           </div>
-          {data.units.map((u, i) => {
-            const isOpen = open === u.name
-            const low = u.serapan < pace / 2
+          {current.rows.map((r, i) => {
+            const key = `${current.label}-${r.kode ?? ''}-${r.nama}-${i}`
+            const isOpen = open === key
+            const q = r.pemakaian
+            const low = q !== null && q < pace / 2
+            const expandable = r.mataAnggaran.length > 0
             return (
-              <Fragment key={u.name}>
+              <Fragment key={key}>
                 <button
                   type="button"
-                  aria-expanded={isOpen}
-                  disabled={u.mataAnggaran.length === 0}
-                  onClick={() => setOpen(isOpen ? null : u.name)}
+                  aria-expanded={expandable ? isOpen : undefined}
+                  disabled={!expandable}
+                  onClick={() => setOpen(isOpen ? null : key)}
                   className={`${cols} w-full rounded-lg border-b border-line-soft px-1.5 py-2.5 text-left text-[13px] text-ink transition-colors enabled:cursor-pointer enabled:hover:bg-surface-soft ${isOpen ? 'bg-accent-soft' : ''}`}
                 >
-                  <span className="flex min-w-0 items-center gap-2 font-semibold">
+                  <span className="flex min-w-0 items-center gap-2">
                     <svg
                       aria-hidden="true"
                       width="14"
@@ -604,30 +666,54 @@ function UnitTable({ data, pace }: { data: MeetingData; pace: number }) {
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="2.4"
-                      className={`shrink-0 text-ink-soft transition-transform print:hidden ${isOpen ? 'rotate-90' : ''} ${u.mataAnggaran.length === 0 ? 'opacity-0' : ''}`}
+                      className={`shrink-0 text-ink-soft transition-transform print:hidden ${isOpen ? 'rotate-90' : ''} ${expandable ? '' : 'opacity-0'}`}
                     >
                       <path d="m9 6 6 6-6 6" />
                     </svg>
-                    <span className="truncate">{u.name}</span>
-                  </span>
-                  <span className="flex flex-col gap-1 tabular-nums">
-                    <span>
-                      {rp(u.apbs)} <span className="text-ink-soft">· {pct(u.apbs / data.totalApbs)}</span>
-                    </span>
-                    <span aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-surface-soft">
-                      <span
-                        className="block h-full bg-ink-faint"
-                        style={{ width: `${Math.max(1, (u.apbs / maxApbs) * 100)}%` }}
-                      />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold" title={r.nama}>
+                        {r.nama}
+                      </span>
+                      {(r.kode || r.sub) && (
+                        <span className="block truncate text-xs text-ink-soft">
+                          {[r.kode, r.sub].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
                     </span>
                   </span>
-                  <SerapanBar value={u.serapan} pace={pace} low={low} index={i} />
-                  <span className={`text-right font-bold tabular-nums ${low ? DARK_ORANGE : ''}`}>
-                    {pct(u.serapan)}
+                  <span className="text-right tabular-nums">
+                    {r.pemakaian === null && r.anggaran <= 1 ? EMPTY : rp(r.anggaran)}
                   </span>
-                  <span className="text-right tabular-nums text-ink/80">{rp(u.sisa)}</span>
+                  <span className="text-right tabular-nums">{rp(r.dipakai)}</span>
+                  <span className="text-right tabular-nums text-ink/80">
+                    {r.pemakaian === null ? EMPTY : rp(r.sisa)}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="flex-1">
+                      {q !== null ? <SerapanBar value={q} pace={pace} low={low} index={i} thin /> : null}
+                    </span>
+                    <span
+                      className={`w-12 text-right font-bold tabular-nums ${q !== null && q > 1 ? 'text-crit' : low ? DARK_ORANGE : 'text-ink'}`}
+                    >
+                      {q === null ? EMPTY : pct(q)}
+                    </span>
+                  </span>
+                  <span className="truncate text-right text-xs text-ink-soft">{r.info}</span>
                 </button>
-                {isOpen && <UnitDetail unit={u} pace={pace} />}
+                {isOpen && (
+                  <UnitDetail
+                    unit={{
+                      id: null,
+                      name: r.nama,
+                      apbs: r.anggaran,
+                      realisasi: r.dipakai,
+                      serapan: q ?? 0,
+                      sisa: r.sisa,
+                      mataAnggaran: r.mataAnggaran,
+                    }}
+                    pace={pace}
+                  />
+                )}
               </Fragment>
             )
           })}
@@ -646,9 +732,9 @@ function UnitDetail({ unit, pace }: { unit: UnitRow; pace: number }) {
         <span className="text-xs text-ink-soft">{unit.mataAnggaran.length} mata anggaran · urut anggaran terbesar</span>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="APBS" value={rp(unit.apbs)} hint="" />
-        <Stat label="Realisasi" value={rp(unit.realisasi)} hint="" />
-        <Stat label="Serapan" value={pct(unit.serapan)} hint="" />
+        <Stat label="Total anggaran" value={rp(unit.apbs)} hint="" />
+        <Stat label="Dipakai" value={rp(unit.realisasi)} hint="" />
+        <Stat label="Pemakaian" value={pct(unit.serapan)} hint="" />
         <Stat label="Sisa" value={rp(unit.sisa)} hint="" />
       </div>
       <div className="rounded-xl border border-line-soft bg-surface">
@@ -656,8 +742,8 @@ function UnitDetail({ unit, pace }: { unit: UnitRow; pace: number }) {
           <span>Kode</span>
           <span>Mata anggaran</span>
           <span className="text-right">Anggaran</span>
-          <span className="text-right">Realisasi</span>
-          <span>Serapan</span>
+          <span className="text-right">Dipakai</span>
+          <span>Pemakaian</span>
           <span className="text-right">Sisa</span>
         </div>
         {unit.mataAnggaran.map((m, i) => {
@@ -702,7 +788,10 @@ function Allocation({ data }: { data: MeetingData }) {
   ]
   const topShare = top.reduce((a, u) => a + u.apbs, 0) / data.totalApbs
   return (
-    <Card title="Ke mana anggaran dialokasikan" subtitle={`Tiga pos terbesar memegang ${pct(topShare)} APBS.`}>
+    <Card
+      title="Ke mana anggaran dialokasikan"
+      subtitle={`Tiga pos terbesar memegang ${pct(topShare)} total anggaran.`}
+    >
       <div aria-hidden="true" className="flex h-10 gap-0.5 overflow-hidden rounded-xl">
         {parts.map((p, i) => (
           <div

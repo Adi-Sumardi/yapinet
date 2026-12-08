@@ -19,6 +19,26 @@ export type UnitRow = {
   mataAnggaran: MataAnggaran[]
 }
 
+/** Satu baris tab sumber dana (sama dengan halaman Anggaran Unit Sianggar). */
+export type SumberRow = {
+  nama: string
+  kode: string | null
+  sub: string | null
+  anggaran: number
+  dipakai: number
+  sisa: number
+  /** null = tanpa pagu (Non-APBS / Rp 0–1). */
+  pemakaian: number | null
+  info: string
+  mataAnggaran: MataAnggaran[]
+}
+
+export type SumberTab = {
+  label: string
+  columns: { first: string; anggaran: string; dipakai: string; info: string }
+  rows: SumberRow[]
+}
+
 export type LpjRow = { name: string; total: number; late: number }
 
 export type MonthBar = { label: string; disetujui: number; menunggu: number; ditolak: number }
@@ -39,6 +59,8 @@ export type MeetingData = {
   pending: { value: number; hint: string | null } | null
   lpj: { value: number; late: number } | null
   units: UnitRow[]
+  /** Tab sumber dana: Semua sumber, APBS, Sarpras, DIP, Investasi Besar, Non-APBS, BOS/BOP. */
+  sumber: SumberTab[]
   lpjUnits: LpjRow[]
   months: MonthBar[]
   queue: QueueItem[]
@@ -113,6 +135,60 @@ export function sianggarMeeting(card: SummaryCard): MeetingData | null {
     })
     .sort((a, b) => b.apbs - a.apbs)
 
+  const maByName = new Map(units.map((u) => [u.name, u.mataAnggaran]))
+  const sumberTables: SumberTab[] = sections
+    .filter(
+      (s): s is Extract<Section, { type: 'table' }> =>
+        s.type === 'table' && isAll(s) && (s.title ?? '').startsWith('Anggaran unit · '),
+    )
+    .map((s) => {
+      const label = (s.title ?? '').split(' · ')[1] ?? ''
+      const col = (key: string, fallback: string) => s.columns.find((c) => c.key === key)?.label ?? fallback
+      const perUnit = col('nama', 'Unit') === 'Unit'
+      return {
+        label,
+        columns: {
+          first: col('nama', 'Unit'),
+          anggaran: col('anggaran', 'Anggaran'),
+          dipakai: col('dipakai', 'Dipakai'),
+          info: col('info', ''),
+        },
+        rows: s.rows.map((r) => ({
+          nama: String(r.nama ?? '—'),
+          kode: r.kode != null ? String(r.kode) : null,
+          sub: r.sub != null ? String(r.sub) : null,
+          anggaran: num(r.anggaran),
+          dipakai: num(r.dipakai),
+          sisa: num(r.sisa),
+          pemakaian: typeof r.pemakaian === 'number' ? r.pemakaian : null,
+          info: String(r.info ?? ''),
+          mataAnggaran:
+            perUnit && label !== 'Non-APBS' && label !== 'BOS/BOP' ? (maByName.get(String(r.nama)) ?? []) : [],
+        })),
+      }
+    })
+
+  // Sianggar lama belum mengirim tabel per tab: satu tab dari tabel serapan per unit.
+  const sumber: SumberTab[] = sumberTables.length
+    ? sumberTables
+    : [
+        {
+          label: 'Semua sumber',
+          columns: { first: 'Unit', anggaran: 'Total anggaran', dipakai: 'Dipakai', info: '' },
+          rows: units.map((u) => ({
+            nama: u.name,
+            kode: null,
+            sub: null,
+            anggaran: u.apbs,
+            dipakai: u.realisasi,
+            sisa: u.sisa,
+            pemakaian: u.apbs > 1 ? u.serapan : null,
+            info: '',
+            mataAnggaran: u.mataAnggaran,
+          })),
+        },
+      ]
+
   const metric = (label: string, unit = 'all'): Metric | undefined =>
     metrics.find((m) => m.label === label && (m.when?.unit ?? 'all') === unit)
 
@@ -177,6 +253,7 @@ export function sianggarMeeting(card: SummaryCard): MeetingData | null {
     pending: pendingM ? { value: num(pendingM.value), hint: pendingM.hint ?? null } : null,
     lpj: lpjM ? { value: num(lpjM.value), late: lateFrom(lpjM.hint) } : null,
     units,
+    sumber,
     lpjUnits,
     months,
     queue,
