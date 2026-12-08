@@ -8,9 +8,11 @@ import MenuIcon from '../features/menu/MenuIcon'
 import DetailView from '../features/app-detail/DetailView'
 import { accentOnDark } from '../features/app-detail/theme'
 import { CUSTOM_LAYOUTS } from '../features/app-detail/layouts'
+import { MEETING_VIEWS } from '../features/app-detail/meeting'
 import AppShell from '../components/layout/AppShell'
 import Badge, { STATUS_LABEL, STATUS_TONE } from '../components/ui/Badge'
 import Button from '../components/ui/Button'
+import Tabs from '../components/ui/Tabs'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
 import { useToast } from '../components/ui/Toast'
 import { AlertIcon, ArrowLeftIcon, ExternalIcon, PlugIcon, PrinterIcon, RefreshIcon } from '../components/icons'
@@ -29,6 +31,7 @@ export default function AppDetail() {
   const openApp = useOpenApp()
   const toast = useToast()
   const [refreshing, setRefreshing] = useState(false)
+  const [view, setView] = useState<'meeting' | 'detail'>('meeting')
   usePageTitle(app?.name)
 
   if (isError && error instanceof ApiError && error.status === 404) return <NotFound />
@@ -55,7 +58,6 @@ export default function AppDetail() {
   // Layout khusus lama hanya untuk aplikasi yang belum mengirim kontrak v1.1.
   const isV11 = withData.some((c) => c.contract_version >= 2)
   const Custom = app && !isV11 ? CUSTOM_LAYOUTS[app.detail_layout] : undefined
-  const status = withData[0]?.status
   const latest = cards
     .map((c) => c.fetched_at)
     .filter(Boolean)
@@ -63,6 +65,8 @@ export default function AppDetail() {
     .at(-1)
   const failure = cards.find((c) => c.error_message)?.error_message
   const accent = accentOnDark(app?.color)
+  const Meeting = app ? MEETING_VIEWS[app.slug] : undefined
+  const meetingCard = withData.find((c) => !c.unit) ?? withData[0]
 
   return (
     <AppShell wide>
@@ -85,10 +89,7 @@ export default function AppDetail() {
             <div className="flex items-center gap-4">
               <MenuIcon icon={app.icon} color={app.color} shape="rounded" />
               <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="font-display text-2xl font-bold text-ink">{app.name}</h1>
-                  {status && status !== 'degraded' && <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>}
-                </div>
+                <h1 className="font-display text-2xl font-bold text-ink">{app.name}</h1>
                 {app.description && <p className="text-sm text-ink-soft">{app.description}</p>}
                 {latest && <Freshness at={latest} stale={!!withData[0]?.is_stale} failed={!!failure && withData.length > 0} />}
               </div>
@@ -143,10 +144,16 @@ export default function AppDetail() {
                 </Button>
               }
             />
+          ) : Meeting && meetingCard && view === 'meeting' ? (
+            <div className="flex flex-col gap-6">
+              <MeetingTabs value={view} onChange={setView} />
+              <Meeting card={meetingCard} onOpen={(path) => void openApp(app, path)} />
+            </div>
           ) : Custom ? (
             <Custom cards={cards} />
           ) : (
             <div className="flex flex-col gap-7">
+              {Meeting && meetingCard && <MeetingTabs value={view} onChange={setView} />}
               {withData.map((card, i) => (
                 <GenericCard
                   key={card.unit?.id ?? i}
@@ -164,6 +171,21 @@ export default function AppDetail() {
         </>
       )}
     </AppShell>
+  )
+}
+
+function MeetingTabs({ value, onChange }: { value: 'meeting' | 'detail'; onChange: (v: 'meeting' | 'detail') => void }) {
+  return (
+    <div className="print:hidden">
+      <Tabs
+        items={[
+          { value: 'meeting', label: 'Ringkasan rapat pengawas' },
+          { value: 'detail', label: 'Detail data' },
+        ]}
+        value={value}
+        onChange={onChange}
+      />
+    </div>
   )
 }
 

@@ -56,7 +56,7 @@ export function useCountUp(target: number, active: boolean, duration = 900): num
     const begin = from.current
     let frame = 0
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration)
+      const t = Math.min(1, Math.max(0, (now - start) / duration))
       const current = begin + (target - begin) * easeOutCubic(t)
       from.current = current
       setValue(current)
